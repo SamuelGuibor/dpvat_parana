@@ -3,7 +3,7 @@
 import { Prisma } from '@prisma/client';
 import { db } from '@/app/_shared/lib/prisma';
 import { requireTeam } from '@/app/_shared/lib/permissions-server';
-import { canViewChatbotDashboard } from '@/app/_shared/lib/chatbot-access';
+import { canViewChatbotDashboard, canViewLeadOrigin } from '@/app/_shared/lib/chatbot-access';
 import { fetchAdNames } from '@/app/_shared/lib/whatsapp/meta-ad-names';
 import { CLOSE_CATEGORY_LABELS } from '@/app/_shared/lib/whatsapp/close-categories';
 import { brDayKey, brDayKeySeries, brLabelFromKey, brStartOfDay, brStartOfDaysAgo } from '@/app/_shared/utils/date-br';
@@ -105,27 +105,27 @@ export interface LeadOriginsData {
 }
 
 // Quem pode ver a aba Chatbot a UI sabe pela carga única do dashboard
-// (getStrategicDashboardData → canViewChatbot), com a mesma allowlist.
+// (getStrategicDashboardData → canViewChatbot), com a mesma régua (chatbot-access.ts).
 
 /**
  * Trava das métricas do chatbot: equipe lendo o banco (requireTeam: role
- * atual + trava de IP) E allowlist por e-mail do painel. Antes era só
+ * atual + trava de IP) E ADMIN++ (ou e-mail da env) do painel. Antes era só
  * getServerSession + allowlist — sem a trava de IP.
  */
 async function requireChatbotDashboard(): Promise<void> {
   const ctx = await requireTeam();
-  if (!canViewChatbotDashboard(ctx.email)) {
+  if (!canViewChatbotDashboard(ctx)) {
     throw new Error('Acesso restrito: você não está autorizado a ver o Desempenho do Chatbot.');
   }
 }
 
 /**
- * Origem dos leads: allowlist do chatbot OU "Somente Dashboard" (quem cuida
+ * Origem dos leads: painel do chatbot (ADMIN++) OU "Somente Dashboard" (quem cuida
  * dos leads de tráfego vê a origem sem abrir as métricas/custos da IA).
  */
 async function requireLeadOriginAccess(): Promise<void> {
   const ctx = await requireTeam();
-  if (!canViewChatbotDashboard(ctx.email) && !ctx.permissions.dashboard_only) {
+  if (!canViewLeadOrigin(ctx)) {
     throw new Error('Acesso restrito: você não está autorizado a ver a Origem dos leads.');
   }
 }

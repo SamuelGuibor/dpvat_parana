@@ -44,7 +44,7 @@ type FunnelAndLeads = Awaited<ReturnType<typeof getBotFunnelAndLeads>>;
 // análise do chatbot 2 vezes (3 ao trocar o período) e a coorte do funil 2 a
 // 3 vezes, tudo na fila serial de server actions do navegador. Agora são três
 // cargas: o funil + leads (uma coorte só, por número e período), a única
-// (Analytics/Fluxo do Kanban + permissão da aba Chatbot) e, para a allowlist,
+// (Analytics/Fluxo do Kanban + permissão da aba Chatbot) e, para quem pode,
 // a Origem dos leads. A aba Chatbot busca as próprias métricas só ao ser aberta.
 //
 // Cache curto e abas controladas (PAINEL-4): as cargas passam pelo
@@ -219,8 +219,8 @@ export const StrategicDashboard: React.FC = () => {
             <MiniKanban data={data.kanban} systemItems={systemLeads} canExportCsv={!permsLoading && perms.export_leads_csv} />
             <StaleDataVeil show={dashQ.stale || funnelQ.stale} />
           </div>
-          {/* Origem dos leads usa getLeadOrigins (allowlist do painel do
-              chatbot). Fora da allowlist a seção nem monta, em vez de mostrar
+          {/* Origem dos leads usa getLeadOrigins (canViewLeadOrigin: ADMIN++
+              ou Somente Dashboard). Sem acesso a seção nem monta, em vez de mostrar
               a caixa de erro na aba padrão. A UI só esconde: o guard continua
               no servidor. */}
           {data.canViewLeadOrigin && (

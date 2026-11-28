@@ -24,7 +24,7 @@
 | `app/_shared/lib/webhook-auth.ts` | Shared secret de webhook externo (`x-webhook-secret` ou `?secret=`) | `verifyWebhookSecret` |
 | `app/_shared/lib/managers.ts` | Allowlist de e-mails da Visão do Gestor (+ env `MANAGER_EMAILS`) | `MANAGER_EMAILS`, `isManager` |
 | `app/_shared/lib/ai-review-access.ts` | Allowlist que **só restringe** `review_ai` (+ env `AI_REVIEW_EMAILS`) | `AI_REVIEW_EMAILS`, `isAiReviewer` |
-| `app/_shared/lib/chatbot-access.ts` | Allowlist do dashboard do chatbot/custos IA (+ env `CHATBOT_DASHBOARD_EMAILS`) | `canViewChatbotDashboard` |
+| `app/_shared/lib/chatbot-access.ts` | Dashboard do chatbot/custos IA = ADMIN++ (+ env `CHATBOT_DASHBOARD_EMAILS`); Origem dos leads = isso ou `dashboard_only` | `canViewChatbotDashboard`, `canViewLeadOrigin` |
 | `app/_shared/lib/sector-admin.ts` | Quem gere setores (env `SECTOR_ADMIN_IDS` ou fallback de cargo) | `sectorAdminIds`, `isSectorAdmin`, `requireSectorAdmin` |
 | `app/_shared/lib/chat-access.ts` | Acesso a canais do chat da equipe | `canAccessChannel`, `canSendToChannel`, `channelRecipients`, `userChannelIds` |
 | `app/_shared/lib/ponto-access.ts` | Quem gere ponto (`manage_ponto` + IDs legados) | `canManagePonto` |
@@ -103,7 +103,7 @@ flowchart LR
 - Página pública nova → `PUBLIC_PAGE_PREFIXES`; se usa server action anônima → também `PUBLIC_ACTION_PAGES` (senão a action leva 401).
 - **`manage_team` nunca por override** (`resolvePermissions` zera; `diffFromDefaults`/`setUserPermissions` descartam). `ADMIN++` ignora overrides. **Sempre manter ≥1 `ADMIN++`** (`UpdateRole` e `deleteAdmin` recusam rebaixar/remover o último).
 - **Permissão nova** → só `PERMISSION_DEFS` (com `category`) + as 3 entradas de `ROLE_DEFAULTS` (TS exige). `NO_PERMISSIONS` do provider é derivado de `PERMISSION_KEYS`. Sem `requirePermission` no servidor, a permissão é decorativa.
-- Allowlists de e-mail (`managers.ts`, `chatbot-access.ts`, `ai-review-access.ts`) são **hardcoded + env** e comparam e-mail normalizado. `isManager` só **concede**; `isAiReviewer` só **restringe** (tira `review_ai` de quem não está na lista, inclusive ADMIN++). No client (`Workspace.tsx`) `isManager` não enxerga a env `MANAGER_EMAILS`.
+- Allowlists de e-mail (`managers.ts`, `ai-review-access.ts`) são **hardcoded + env** e quebram quando o e-mail do membro muda (troca de marca, 11/2026: `chatbot-access.ts` virou regra por cargo por isso) e comparam e-mail normalizado. `isManager` só **concede**; `isAiReviewer` só **restringe** (tira `review_ai` de quem não está na lista, inclusive ADMIN++). No client (`Workspace.tsx`) `isManager` não enxerga a env `MANAGER_EMAILS`.
 - `sector-admin.ts`: fallback é `["ADMIN", "ADMIN++"]` — **`ADMIN+` fica de fora** (o comentário diz só ADMIN++). Usa `session.user.role` do JWT.
 - **Trava de IP não roda no middleware** (Edge sem banco): mora em `app/nova-dash/layout.tsx` + `requireTeam()`. Lista vazia = desligada; IPs `::1`, `127.0.0.1` e `desconhecido` sempre passam; `getClientIp` usa o 1º `x-forwarded-for` (fallback `x-real-ip`).
 - `verifyWebhookSecret` **fica aberto** (só loga aviso) se a env não existir; o webhook da Meta (`WHATSAPP_APP_SECRET`) e `/api/whatsapp/brain-prompt` (`x-bot-secret`) **fecham** sem env.

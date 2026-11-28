@@ -23,7 +23,7 @@
 
 import { db } from '@/app/_shared/lib/prisma';
 import { requireTeam } from '@/app/_shared/lib/permissions-server';
-import { canViewChatbotDashboard } from '@/app/_shared/lib/chatbot-access';
+import { canViewChatbotDashboard, canViewLeadOrigin } from '@/app/_shared/lib/chatbot-access';
 import { getKanbanFlowAnalytics, type KanbanFlowAnalytics } from './get-funnel-analytics';
 
 export interface DashboardKanbanItem {
@@ -44,11 +44,11 @@ export interface StrategicDashboardData {
   kanban: DashboardKanbanItem[];
   kanbanFlow: KanbanFlowAnalytics;
   /**
-   * Allowlist do painel do chatbot (canViewChatbotDashboard): mostra a aba
+   * Painel do chatbot (canViewChatbotDashboard: ADMIN++): mostra a aba
    * Chatbot e a Origem dos leads. A UI só esconde; o guard é o das actions.
    */
   canViewChatbot: boolean;
-  /** Origem dos leads: allowlist do chatbot ou "Somente Dashboard". */
+  /** Origem dos leads: painel do chatbot (ADMIN++) ou "Somente Dashboard" (canViewLeadOrigin). */
   canViewLeadOrigin: boolean;
 }
 
@@ -60,8 +60,8 @@ export async function getStrategicDashboardData(
 
   const from = new Date(fromISO);
   const to = new Date(toISO);
-  // E-mail do banco (requireTeam), não do JWT: mesma régua das actions do painel.
-  const canViewChatbot = canViewChatbotDashboard(ctx.email);
+  // Cargo e e-mail do banco (requireTeam), não do JWT: mesma régua das actions do painel.
+  const canViewChatbot = canViewChatbotDashboard(ctx);
 
   const [legacyHired, kanbanFlow] = await Promise.all([
     // Só as colunas que o MiniKanban mostra; mesma ordem do fetchBotconversaAll
@@ -85,6 +85,6 @@ export async function getStrategicDashboardData(
     })),
     kanbanFlow,
     canViewChatbot,
-    canViewLeadOrigin: canViewChatbot || ctx.permissions.dashboard_only,
+    canViewLeadOrigin: canViewLeadOrigin(ctx),
   };
 }

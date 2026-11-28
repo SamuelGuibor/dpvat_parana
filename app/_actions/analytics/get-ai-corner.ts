@@ -75,7 +75,7 @@ export async function getAiCorner(opts: {
   fromISO?: string; toISO?: string; days?: number; numberId?: string | null;
 } = {}): Promise<AiCorner> {
   const ctx = await requireTeam();
-  if (!canViewChatbotDashboard(ctx.email)) {
+  if (!canViewChatbotDashboard(ctx)) {
     throw new Error('Acesso restrito: você não está autorizado a ver o Canto da IA.');
   }
 
