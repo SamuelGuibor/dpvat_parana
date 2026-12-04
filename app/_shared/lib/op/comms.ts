@@ -20,6 +20,8 @@ import { isAwsEmailConfigured, sendEmailRawAws, RAW_EMAIL_MAX_ATTACHMENT_BYTES }
 import { getDraft, DraftError } from "../docs/drafts";
 import { isWindowOpen, sendSystemWhatsApp } from "../whatsapp/outbound";
 import { renderTemplateThreadText } from "../whatsapp/template-text";
+import { opLoteDailyCapForPhoneNumberId } from "../whatsapp/recovery-caps";
+import { brStartOfDay } from "@/app/_shared/utils/date-br";
 import { OpToolError } from "./registry";
 import { resolveOneCardId } from "./cards";
 import { hospitalContactFor } from "./hospitais";
@@ -802,6 +804,29 @@ export async function precheckEmailLote(args: LoteApprovalArgs<EmailApprovalArgs
 }
 
 /**
+ * Quanto cada linha COM teto (`OP_LOTE_DAILY_CAP_BY_PHONE_NUMBER_ID`) ainda pode
+ * mandar hoje pela IA de operação. Chave = numberId do item ("" = linha padrão,
+ * contato legado). Linha sem teto não entra no mapa.
+ */
+async function opLoteSaldoPorLinha(itens: WhatsappApprovalArgs[]): Promise<Map<string, { teto: number; restam: number }>> {
+  const saldo = new Map<string, { teto: number; restam: number }>();
+  const ids = [...new Set(itens.map((it) => it.numberId ?? ""))];
+  const desde = brStartOfDay();
+  for (const key of ids) {
+    const number = await sendingNumber(key || null);
+    if (!number) continue;
+    const row = await db.whatsAppNumber.findUnique({ where: { id: number.id }, select: { phoneNumberId: true } });
+    const teto = row ? opLoteDailyCapForPhoneNumberId(row.phoneNumberId) : null;
+    if (teto === null) continue;
+    const usados = await db.whatsAppMessage.count({
+      where: { numberId: number.id, systemSource: "op", direction: "out", createdAt: { gte: desde } },
+    });
+    saldo.set(key, { teto, restam: teto - usados });
+  }
+  return saldo;
+}
+
+/**
  * Envia um a um, com intervalo; cada envio registra comentário + log `op_send`
  * no próprio card. Nunca lança: o que não saiu volta com o motivo e o lote
  * fica `executada` se ao menos um saiu (nunca se reenvia um lote).
@@ -817,7 +842,9 @@ export async function sendApprovedWhatsappLote(input: {
 }) {
   const started = input.startedAt ?? Date.now();
   const gap = input.gapMs ?? LOTE_WHATSAPP_GAP_MS;
+  const saldo = await opLoteSaldoPorLinha(input.args.itens);
   const itens: LoteEnvioItem[] = [];
+  let tentou = false;
   for (let i = 0; i < input.args.itens.length; i++) {
     const it = input.args.itens[i];
     const base = { cardId: it.cardId, cardNumber: it.cardNumber, nome: it.nome };
@@ -825,9 +852,16 @@ export async function sendApprovedWhatsappLote(input: {
       itens.push({ ...base, sent: false, reason: "o tempo da chamada esgotou antes deste envio: prepare de novo só este card" });
       continue;
     }
-    if (i > 0 && gap) await sleep(gap);
+    const linhaSaldo = saldo.get(it.numberId ?? "");
+    if (linhaSaldo && linhaSaldo.restam <= 0) {
+      itens.push({ ...base, sent: false, reason: `a linha ${it.linha} já mandou ${linhaSaldo.teto} WhatsApps aprovados hoje (teto diário enquanto a qualidade do número está baixa na Meta): mande amanhã ou por outra linha` });
+      continue;
+    }
+    if (tentou && gap) await sleep(gap);
+    tentou = true;
     try {
       const r = await sendApprovedWhatsapp({ args: it, op: input.op, trace: input.trace, approvalId: input.approvalId });
+      if (r.sent && linhaSaldo) linhaSaldo.restam--;
       itens.push({ ...base, sent: r.sent, via: r.via, reason: r.reason });
     } catch (err) {
       console.error("[op] envio em lote (WhatsApp) lançou:", err);
