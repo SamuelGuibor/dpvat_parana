@@ -224,7 +224,7 @@ export function brDateTimeParts(
 // SLA humano. Mensagem de madrugada irrita o cliente e pesa na qualidade da
 // conta na Meta (as duas WABAs já levaram aviso de spam).
 //
-// NÃO é o `businessHours()` do bot.ts (seg–sex 8–18, sáb 8–12): aquele vai ao
+// NÃO é o `businessHours()` do bot.ts (seg–sáb 7–21): aquele vai ao
 // cérebro para ele dizer ao cliente quando a equipe atende. São propósitos
 // diferentes — não unifique.
 // ---------------------------------------------------------------------------

@@ -489,7 +489,7 @@ function humanDelay(text: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// Horário comercial (America/Sao_Paulo): seg-sex 08-18h, sábado 08-12h.
+// Horário comercial (America/Sao_Paulo): seg-sáb 07-21h.
 // ---------------------------------------------------------------------------
 function businessHours(): { open: boolean; reopens: string; greeting: string } {
   const now = new Date();
@@ -508,15 +508,13 @@ function businessHours(): { open: boolean; reopens: string; greeting: string } {
   const dayIdx: Record<string, number> = { "dom.": 0, "seg.": 1, "ter.": 2, "qua.": 3, "qui.": 4, "sex.": 5, "sáb.": 6 };
   const d = dayIdx[weekday] ?? 1;
 
-  const open = (d >= 1 && d <= 5 && hour >= 8 && hour < 18) || (d === 6 && hour >= 8 && hour < 12);
+  const open = d >= 1 && d <= 6 && hour >= 7 && hour < 21;
   if (open) return { open: true, reopens: "", greeting };
 
   let reopens: string;
-  if (d >= 1 && d <= 5 && hour < 8) reopens = "hoje às 08h";
-  else if (d >= 1 && d <= 4) reopens = "amanhã às 08h";
-  else if (d === 5) reopens = "no sábado às 08h";
-  else if (d === 6 && hour < 8) reopens = "hoje às 08h";
-  else reopens = "na segunda-feira às 08h";
+  if (d >= 1 && d <= 6 && hour < 7) reopens = "hoje às 07h";
+  else if (d >= 1 && d <= 5) reopens = "amanhã às 07h";
+  else reopens = "na segunda-feira às 07h";
   return { open: false, reopens, greeting };
 }
 
