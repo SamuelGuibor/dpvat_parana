@@ -84,3 +84,19 @@ describe("fireCycleKey", () => {
       .toBe(fireCycleKey(conds, { afastadoAte: dueOn("2026-09-01") }));
   });
 });
+
+describe("condição de tempo na coluna", () => {
+  const tres: AutomationCondition[] = [
+    { field: "__time_in_column__", operator: "moreThanDays", value: "3" } as AutomationCondition,
+  ];
+  // Entrou 05/12 às 14:58 de Brasília (caso do Antonio, 08/12/2026).
+  const card = { statusStartedAt: brInstant("2026-12-05", 14) };
+
+  it("conta dias de calendário de Brasília, como o selo do card", () => {
+    expect(evalConditions(tres, "AND", card, [], brInstant("2026-12-08", 0))).toBe(true);
+  });
+
+  it("não dispara antes do 4º dia", () => {
+    expect(evalConditions(tres, "AND", card, [], brInstant("2026-12-07", 23))).toBe(false);
+  });
+});

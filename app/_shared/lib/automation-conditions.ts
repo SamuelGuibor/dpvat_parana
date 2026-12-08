@@ -7,6 +7,7 @@
 
 import type { AutomationCondition } from "./db/automations";
 import { brDayKey } from "../utils/date-br";
+import { daysInColumn } from "../utils/kanban-filters";
 
 export type CardData = Record<string, string | boolean | null | undefined | Date>;
 
@@ -37,10 +38,6 @@ function toDate(value: CardData[string]): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-// Dias corridos entre duas datas (arredondado, ignora hora do dia).
-function daysBetween(a: Date, b: Date): number {
-  return Math.floor((a.getTime() - b.getTime()) / MS_DAY);
-}
 
 /**
  * Dias de CALENDÁRIO daqui até o vencimento: positivo = ainda faltam N dias,
@@ -88,11 +85,15 @@ export function evalConditions(
       }
     }
     // Campo especial: tempo (dias) que o card está na coluna atual, medido
-    // a partir de statusStartedAt.
+    // a partir de statusStartedAt em dias de CALENDÁRIO de Brasília — a mesma
+    // conta do selo "N dias" do card. Antes eram blocos de 24 h: o card que
+    // entrou 05/12 às 15h mostrava "3 dias" em 08/12 e a automação de 3 dias
+    // não disparava (58 h).
     if (c.field === "__time_in_column__") {
       const started = toDate(card.statusStartedAt);
       if (!started) return false;
-      const days = daysBetween(now, started);
+      const days = daysInColumn(started.toISOString(), now);
+      if (days === null) return false;
       const threshold = Number(c.value);
       if (Number.isNaN(threshold)) return false;
       if (c.operator === "moreThanDays") return days >= threshold;
