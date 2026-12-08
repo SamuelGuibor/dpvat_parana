@@ -44,6 +44,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/afastamentos/check", // GET: CRON_SECRET; POST: sessão (validados na rota)
   "/api/documents/trash/purge", // CRON_SECRET (validado na rota)
   "/api/botconversa/contratado", // shared secret (validado na rota)
+  "/api/automations/cron/time-check", // CRON_SECRET (validado na rota) — sem isto o Vercel Cron tomava 401 e nenhuma automação por tempo disparava
   "/api/costs/sync", // CRON_SECRET (validado na rota) — Vercel Cron chega sem cookie
   "/api/op", // token do operador (Bearer, hash em operator_tokens) validado na rota — o Claude Code não tem cookie
   "/api/external", // sistema externo: token de API (Bearer, hash em api_tokens) validado na rota (resolveApiToken)

@@ -134,6 +134,7 @@ describe("trava aceite × ZapSign do kanban", () => {
   const PERICIA = col("AGENDAR PERÍCIA ADM", 9);
   const DISTRIB = col("DISTRIBUIÇÃO DE PROCESSOS", 13);
   const CONFERENCIA = col("CONFERENCIA DE DOCUMENTOS", 14);
+  const RECUPERAR = col("Recuperar Cliente", 20);
   const gate = (from: { name: string; order: number }, to: { name: string; order: number }, hasAcceptance: boolean, hasZapsignTag: boolean) =>
     termsGate({ from, to, signatureFromOrder: 13, hasAcceptance, hasZapsignTag } satisfies TermsGateInput);
 
@@ -167,6 +168,12 @@ describe("trava aceite × ZapSign do kanban", () => {
 
   it("coluna de teste não trava e sem a coluna de corte só vale a 1ª regra", () => {
     expect(gate(COLHER, TESTE, false, false)).toEqual({ ok: true });
+  });
+
+  it("RECUPERAR CLIENTE é livre a partir de COLHER-ASSINATURA, sem afrouxar as outras", () => {
+    expect(gate(COLHER, RECUPERAR, false, false)).toEqual({ ok: true });
+    expect(gate(FILTRO, RECUPERAR, false, false)).toEqual({ ok: true });
+    expect(gate(COLHER, POUPA, false, false)).toMatchObject({ ok: false, code: "falta_aceite" });
     expect(termsGate({ from: POUPA, to: DISTRIB, signatureFromOrder: null, hasAcceptance: true, hasZapsignTag: false })).toEqual({ ok: true });
   });
 });

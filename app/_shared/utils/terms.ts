@@ -135,6 +135,11 @@ export const SIGNATURE_REQUIRED_FROM_COLUMN = "DISTRIBUICAO DE PROCESSOS";
 // Antes da assinatura: o card só sai daqui com o aceite ou com a ZapSign.
 const PRE_SIGNATURE_COLUMNS = new Set(["FILTRO DE CARTOES", "COLHER-ASSINATURA", "COLHER ASSINATURA"]);
 
+// Mandar para a recuperação não é avançar: o card que não assinou em
+// COLHER-ASSINATURA vai para lá à mão ou pela automação de 3 dias (decisão do
+// dono, 08/12). Renomear a coluna desliga esta liberação em silêncio.
+const FREE_DESTINATION_COLUMNS = new Set(["RECUPERAR CLIENTE"]);
+
 /** Nome de coluna comparável (sem acento, maiúsculo, espaços simples). */
 export function normalizeColumnName(name: string | null | undefined): string {
   return (name ?? "")
@@ -163,12 +168,12 @@ export type TermsGateResult =
  *    vindo de antes dela: card que avançou pelo ACEITE precisa da tag. Card
  *    sem aceite (fluxo antigo, já passou pela ZapSign) segue livre — os cards
  *    que já estavam adiante em 13/11 não travam.
- * Coluna "TESTE…" nunca trava (testes de automação).
+ * Coluna "TESTE…" nunca trava (testes de automação), nem RECUPERAR CLIENTE.
  */
 export function termsGate(i: TermsGateInput): TermsGateResult {
   const fromN = normalizeColumnName(i.from.name);
   const toN = normalizeColumnName(i.to.name);
-  if (toN.startsWith("TESTE")) return { ok: true };
+  if (toN.startsWith("TESTE") || FREE_DESTINATION_COLUMNS.has(toN)) return { ok: true };
   const fromPre = PRE_SIGNATURE_COLUMNS.has(fromN);
   const toPre = PRE_SIGNATURE_COLUMNS.has(toN);
   const gate = i.signatureFromOrder;
