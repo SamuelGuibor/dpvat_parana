@@ -37,11 +37,11 @@ const ELEVEN_KEY = env("ELEVENLABS_API_KEY");
 // da voz") para comparar vozes sem reiniciar.
 let vozAtual = env("ELEVENLABS_VOICE_ID");
 const ELEVEN_MODEL = env("ELEVENLABS_MODEL") || "eleven_multilingual_v2";
-// Velocidade da fala (mesma regra de voiceSpeed em voice-text.ts): padrão 1,1,
+// Velocidade da fala (mesma regra de voiceSpeed em voice-text.ts): padrão 1,0,
 // faixa 0,7–1,2. A página troca para comparar.
 let velocidade = (() => {
   const n = Number(env("ELEVENLABS_SPEED").replace(",", "."));
-  return env("ELEVENLABS_SPEED") && Number.isFinite(n) ? Math.min(1.2, Math.max(0.7, n)) : 1.1;
+  return env("ELEVENLABS_SPEED") && Number.isFinite(n) ? Math.min(1.2, Math.max(0.7, n)) : 1;
 })();
 // Segredo entre o micro LOCAL e este simulador (o do arquivo de config do micro).
 const BOT_SECRET = (microEnv.BOT_SECRET || crmEnv.CHATBOT_SECRET || "").trim();
@@ -90,7 +90,8 @@ async function sintetizar(texto, voz = vozAtual) {
         text: texto,
         model_id: ELEVEN_MODEL,
         ...(/v2_5|flash|turbo|v3/.test(ELEVEN_MODEL) ? { language_code: "pt" } : {}),
-        voice_settings: { speed: velocidade },
+        // Mesmo ajuste de VOICE_TUNING (voice-text.ts).
+        voice_settings: { stability: 0.4, similarity_boost: 0.75, style: 0.2, use_speaker_boost: true, speed: velocidade },
       }),
       signal: AbortSignal.timeout(10_000),
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeColumnOrder, orderIndexMap, sortByBoardOrder } from "@/app/_shared/utils/kanban-order";
+import { computeColumnOrder, dateFromName, orderIndexMap, sortByBoardOrder, sortColumnByDate } from "@/app/_shared/utils/kanban-order";
 
 // Arrastar com busca/filtro ativos (T-Y6ZGE): a ordem nova vale para a coluna
 // INTEIRA, não só para os cards visíveis.
@@ -54,5 +54,32 @@ describe("computeColumnOrder", () => {
     const map = orderIndexMap(out);
     expect(map.get("u:same")).toBe(0);
     expect(map.get("p:same")).toBe(2);
+  });
+});
+
+describe("ordenar coluna por data (T-XTJGB)", () => {
+  it("lê a data escrita no nome", () => {
+    expect(dateFromName("João (30/04/2027)")).toBe(20270430);
+    expect(dateFromName("Ana (07/01/27)")).toBe(20270107);
+    expect(dateFromName("Bia (05/2027)")).toBe(20270500);
+    expect(dateFromName("Zé 31/12")).toBeNull();
+    expect(dateFromName("Zé 10/13/2027")).toBeNull();
+    expect(dateFromName("Sem data")).toBeNull();
+  });
+
+  const dated = (id: string, name: string, statusStartedAt: string | null) => ({ ...card(id, null), name, statusStartedAt });
+  const col = [
+    dated("a", "A (28/02/2027)", "2026-10-03T12:00:00.000Z"),
+    dated("b", "B", "2026-10-01T12:00:00.000Z"),
+    dated("c", "C (30/12/2026)", null),
+    dated("d", "D", "2026-10-02T12:00:00.000Z"),
+  ];
+
+  it("por entrada: mais antigo em cima, sem data no fim", () => {
+    expect(ids(sortColumnByDate(col, "entrada"))).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("pela data no nome: sem data no fim, por entrada", () => {
+    expect(ids(sortColumnByDate(col, "nome"))).toEqual(["c", "a", "b", "d"]);
   });
 });

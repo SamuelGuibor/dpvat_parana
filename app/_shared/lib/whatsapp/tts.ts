@@ -4,7 +4,7 @@
 // de voz). Quem decide falar ou escrever e quem envia é o voice-send.ts.
 //
 // Envs: ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL (padrão
-// eleven_multilingual_v2), ELEVENLABS_SPEED (padrão 1,1; faixa 0,7–1,2),
+// eleven_multilingual_v2), ELEVENLABS_SPEED (padrão 1,0; faixa 0,7–1,2),
 // WA_VOICE_REPLIES (interruptor geral).
 //
 // Custo: a ElevenLabs cobra por CARACTERE. O log `wa_tts` grava os caracteres
@@ -13,7 +13,7 @@
 // entra no Canto da IA como as outras IAs.
 
 import { logWhatsAppEvent } from "@/app/_shared/lib/log";
-import { isOggOpus, voiceSpeed } from "@/app/_shared/utils/voice-text";
+import { isOggOpus, VOICE_TUNING, voiceSpeed } from "@/app/_shared/utils/voice-text";
 
 const ELEVENLABS_URL = "https://api.elevenlabs.io/v1/text-to-speech";
 const DEFAULT_MODEL = "eleven_multilingual_v2";
@@ -67,8 +67,7 @@ export async function synthesizeVoice(text: string, ctx: VoiceContext): Promise<
         // O código de idioma só é aceito pelos modelos v2.5/flash/turbo; o
         // multilingual_v2 detecta o português sozinho (e recusa o campo).
         ...(/v2_5|flash|turbo|v3/.test(model) ? { language_code: "pt" } : {}),
-        // Um pouco mais rápido que o normal (ELEVENLABS_SPEED, padrão 1,1).
-        voice_settings: { speed: voiceSpeed(process.env.ELEVENLABS_SPEED) },
+        voice_settings: { ...VOICE_TUNING, speed: voiceSpeed(process.env.ELEVENLABS_SPEED) },
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(TTS_TIMEOUT_MS),

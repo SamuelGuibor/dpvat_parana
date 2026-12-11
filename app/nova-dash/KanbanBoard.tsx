@@ -11,7 +11,7 @@ import {
   ChevronRight, ChevronLeft, Search, Loader2, Trash2, MoreVertical, Plus, Tag,
   User, GripVertical, Zap, CheckSquare, Minimize2, Maximize2,
   Archive, DollarSign, XCircle,
-  RotateCcw, Filter, Hospital, AlarmClock, CalendarClock, X,
+  RotateCcw, Filter, Hospital, AlarmClock, CalendarClock, X, ArrowDownUp,
 } from 'lucide-react';
 import { AutomationsPanel } from './AutomationsPanel';
 import { getStatusOrderByService } from './card-dialog/constants';
@@ -63,7 +63,7 @@ import {
   hospitalOptions, matchesKanbanFilters, parseKanbanFilters, type KanbanFilters,
   kanbanSearchMatch, kanbanSearchHint,
 } from '@/app/_shared/utils/kanban-filters';
-import { computeColumnOrder, orderIndexMap, orderKey, sortByBoardOrder } from '@/app/_shared/utils/kanban-order';
+import { computeColumnOrder, orderIndexMap, orderKey, sortByBoardOrder, sortColumnByDate, type ColumnSort } from '@/app/_shared/utils/kanban-order';
 
 // Intervalo de sincronização do board (tempo real "near real-time" via polling).
 const KANBAN_POLL_MS = 7000;
@@ -1112,13 +1112,14 @@ interface DroppableColumnProps {
   toggleCollapse: () => void;
   moveTargets: { id: string; title: string }[];
   onMoveTo: (cardId: string, sourceColumnId: string, targetColumnId: string) => void;
+  onSortByDate: (columnId: string, by: ColumnSort) => void;
   // Busca ou filtro ativos: o cabeçalho mostra "N de M" (visíveis de total).
   filtering: boolean;
 }
 
 const DroppableColumn: React.FC<DroppableColumnProps> = ({
   column, index, onDrop, onCardDrop, onColumnReorder, onCardClick, onQuickAction, onDelete, onArchive,
-  onLabelEdit, onLabelDelete, isCollapsed, toggleCollapse, moveTargets, onMoveTo, filtering,
+  onLabelEdit, onLabelDelete, isCollapsed, toggleCollapse, moveTargets, onMoveTo, filtering, onSortByDate,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -1240,7 +1241,21 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
                   <MoreVertical className="w-3.5 h-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="end" className="w-48">
+              <DropdownMenuContent side="top" align="end" className="w-60">
+                {!colPerms.read_only && (
+                  <>
+                    <DropdownMenuLabel className="text-xs text-gray-400">Mais antigo em cima</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => onSortByDate(column.id, 'entrada')} className="cursor-pointer">
+                      <ArrowDownUp className="w-4 h-4 mr-2" />
+                      Por entrada na coluna
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onSortByDate(column.id, 'nome')} className="cursor-pointer">
+                      <CalendarClock className="w-4 h-4 mr-2" />
+                      Pela data no nome do card
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {colPerms.edit_columns && (
                 <DropdownMenuItem
                   onSelect={(e) => {
@@ -1321,7 +1336,21 @@ const DroppableColumn: React.FC<DroppableColumnProps> = ({
                   <MoreVertical className="w-3.5 h-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="end" className="w-48">
+              <DropdownMenuContent side="top" align="end" className="w-60">
+                {!colPerms.read_only && (
+                  <>
+                    <DropdownMenuLabel className="text-xs text-gray-400">Mais antigo em cima</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => onSortByDate(column.id, 'entrada')} className="cursor-pointer">
+                      <ArrowDownUp className="w-4 h-4 mr-2" />
+                      Por entrada na coluna
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => onSortByDate(column.id, 'nome')} className="cursor-pointer">
+                      <CalendarClock className="w-4 h-4 mr-2" />
+                      Pela data no nome do card
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {colPerms.edit_columns && (
                 <DropdownMenuItem
                   onSelect={(e) => {
@@ -2218,6 +2247,45 @@ export const KanbanBoard: React.FC = () => {
     moveCard(cardId, sourceColumnId, targetColumnId, beforeCardId);
   }, [moveCard]);
 
+  // Ordena a coluna INTEIRA por data (inclusive cards escondidos por filtro) e
+  // grava como ordem manual: o card não sai da coluna, então nem automação
+  // nem o timer são tocados, e dá para arrastar por cima depois.
+  const handleSortByDate = useCallback(async (columnId: string, by: ColumnSort) => {
+    const prevItems = itemsRef.current;
+    const order = sortColumnByDate(
+      prevItems
+        .filter(it => it.labelId === columnId)
+        .map(it => ({
+          id: it.id, isProcess: !!it.isProcess, boardOrder: it.boardOrder ?? null,
+          name: it.name, statusStartedAt: it.statusStartedAt,
+        })),
+      by,
+    );
+    if (order.length === 0) return;
+    const byKey = orderIndexMap(order);
+    const applyOrder = (it: (typeof prevItems)[number], i: number | null | undefined) =>
+      (it.boardOrder ?? null) === (i ?? null) ? it : { ...it, boardOrder: i ?? null };
+    const keyOf = (it: (typeof prevItems)[number]) => orderKey({ id: it.id, isProcess: !!it.isProcess });
+
+    pendingMutationsRef.current++;
+    try {
+      setItems(prev => prev.map(it => {
+        const i = byKey.get(keyOf(it));
+        return i === undefined ? it : applyOrder(it, i);
+      }));
+      await reorderCards({ cards: order });
+      toast.success('Coluna ordenada: mais antigo em cima.');
+    } catch (err) {
+      console.error('Erro ao ordenar coluna:', err);
+      // Volta só a ordem desta coluna; o resto do board pode ter mudado.
+      const old = new Map(prevItems.map(it => [keyOf(it), it.boardOrder]));
+      setItems(prev => prev.map(it => (byKey.has(keyOf(it)) ? applyOrder(it, old.get(keyOf(it))) : it)));
+      toast.error('Não foi possível ordenar a coluna. Tente de novo.');
+    } finally {
+      pendingMutationsRef.current--;
+    }
+  }, []);
+
   const handleQuickAction = useCallback((cardId: string, action: string) => {
     const card = columnsRef.current.flatMap(col => col.cards).find(c => c.id === cardId);
     if (!card) return;
@@ -2662,6 +2730,7 @@ export const KanbanBoard: React.FC = () => {
                       toggleCollapse={() => toggleCollapse(column.id)}
                       moveTargets={moveTargets}
                       onMoveTo={handleMoveTo}
+                      onSortByDate={handleSortByDate}
                       filtering={boardFiltering}
                     />
                   ))}

@@ -18,11 +18,11 @@ describe("toSpeechText (o que a voz lê)", () => {
 
   it("lista vira frases com pausa", () => {
     const out = toSpeechText("Preciso de:\n- RG\n- Comprovante de endereço\n1. CNIS");
-    expect(out).toBe("Preciso de: RG. Comprovante de endereço. CNIS.");
+    expect(out).toBe("Preciso de:\nRG.\nComprovante de endereço.\nCNIS.");
   });
 
   it("não duplica pontuação", () => {
-    expect(toSpeechText("Certo!\nVamos lá.")).toBe("Certo! Vamos lá.");
+    expect(toSpeechText("Certo!\nVamos lá.")).toBe("Certo!\nVamos lá.");
   });
 });
 
@@ -69,10 +69,10 @@ describe("origens e decisão do cérebro", () => {
 });
 
 describe("voiceSpeed (velocidade da fala)", () => {
-  it("padrão 1,1 sem env ou com lixo", () => {
-    expect(voiceSpeed(undefined)).toBe(1.1);
-    expect(voiceSpeed("")).toBe(1.1);
-    expect(voiceSpeed("rapido")).toBe(1.1);
+  it("padrão 1,0 sem env ou com lixo", () => {
+    expect(voiceSpeed(undefined)).toBe(1);
+    expect(voiceSpeed("")).toBe(1);
+    expect(voiceSpeed("rapido")).toBe(1);
   });
   it("aceita ponto ou vírgula e corta na faixa da ElevenLabs", () => {
     expect(voiceSpeed("1.05")).toBe(1.05);

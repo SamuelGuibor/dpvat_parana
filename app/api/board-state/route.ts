@@ -17,15 +17,18 @@ import { fetchProcesses } from "@/app/_shared/lib/db/processes";
 
 // Hash de tudo que o payload do board reflete: cards ativos (User/Process),
 // colunas, contagens de comentários/anexos e tags (tabelas de junção
-// implícitas incluídas — connect/disconnect de tag não toca updatedAt).
+// implícitas incluídas — connect/disconnect de tag não toca updatedAt) e a
+// ordem manual (`reorderCards` é SQL cru e também não toca updatedAt).
 async function computeBoardVersion(): Promise<string | null> {
   try {
     const rows = await db.$queryRaw<{ v: string }[]>`
       SELECT md5(concat_ws('|',
-        (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, ''))
+        (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, ''), ':',
+                       coalesce(md5(string_agg(id || coalesce("boardOrder"::text, ''), ',' ORDER BY id)), ''))
            FROM "User"
           WHERE role <> 'GHOST' AND role NOT LIKE 'ADMIN%' AND "archiveStatus" IS NULL),
-        (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, ''))
+        (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, ''), ':',
+                       coalesce(md5(string_agg(id || coalesce("boardOrder"::text, ''), ',' ORDER BY id)), ''))
            FROM "Process" WHERE "archiveStatus" IS NULL),
         (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, '')) FROM "Label"),
         (SELECT concat(count(*), ':', coalesce(max("updatedAt")::text, '')) FROM "Comment"),

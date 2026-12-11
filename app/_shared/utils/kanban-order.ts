@@ -43,6 +43,46 @@ export function computeColumnOrder(
   return rest;
 }
 
+/** Por qual data o menu da coluna ordena (mais antigo em cima). */
+export type ColumnSort = 'entrada' | 'nome';
+
+/**
+ * Data que a equipe escreve no nome do card ("João (30/04/2027)"), como
+ * número AAAAMMDD comparável; null = sem data válida. Aceita ano com 2 dígitos
+ * e só mês/ano ("05/2027" = começo do mês). Com mais de uma, vale a última.
+ */
+export function dateFromName(name: string | null | undefined): number | null {
+  let last: number | null = null;
+  for (const m of (name ?? '').matchAll(/(?<![\d/])(?:(\d{1,2})\/)?(\d{1,2})\/(\d{4}|\d{2})(?![\d/])/g)) {
+    // "31/12" sozinho casaria como mês/ano: sem dia, o ano precisa de 4 dígitos.
+    if (m[1] === undefined && m[3].length !== 4) continue;
+    const day = m[1] === undefined ? 0 : Number(m[1]);
+    const month = Number(m[2]);
+    const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    if (month < 1 || month > 12 || day > 31 || (m[1] !== undefined && day < 1)) continue;
+    last = year * 10000 + month * 100 + day;
+  }
+  return last;
+}
+
+export interface DatedCard extends OrderedCard { name?: string | null; statusStartedAt?: string | null }
+
+/**
+ * Ordem da coluna inteira por data, mais antigo em cima. Sem a data escolhida
+ * = fim da coluna; empate mantém a ordem atual (no modo "nome", desempata pela
+ * entrada na coluna).
+ */
+export function sortColumnByDate(columnCards: readonly DatedCard[], by: ColumnSort): OrderRef[] {
+  const entry = (c: DatedCard) => {
+    const t = c.statusStartedAt ? Date.parse(c.statusStartedAt) : NaN;
+    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+  };
+  const named = (c: DatedCard) => dateFromName(c.name) ?? Number.MAX_SAFE_INTEGER;
+  return sortByBoardOrder(columnCards)
+    .sort((a, b) => (by === 'nome' ? named(a) - named(b) : 0) || entry(a) - entry(b))
+    .map((c) => ({ id: c.id, isProcess: !!c.isProcess }));
+}
+
 /** Mapa "isProcess:id" → índice novo, para espelhar o boardOrder no estado local. */
 export function orderIndexMap(order: readonly OrderRef[]): Map<string, number> {
   return new Map(order.map((c, i) => [orderKey(c), i]));

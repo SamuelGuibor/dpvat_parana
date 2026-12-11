@@ -53,7 +53,7 @@ export function needsTextCompanion(text: string): boolean {
 /**
  * Texto que a voz vai ler: sem marcação do WhatsApp (*negrito*, _itálico_,
  * ~riscado~, ```código```), sem emoji, sem link e sem marcador de lista.
- * Quebra de linha vira pausa (ponto). Vazio = nada para falar.
+ * Cada linha vira uma frase (ponto) e a quebra fica: a voz respira nela. Vazio = nada para falar.
  */
 export function toSpeechText(text: string): string {
   const lines = text
@@ -66,7 +66,7 @@ export function toSpeechText(text: string): string {
     .filter(Boolean);
   return lines
     .map((l) => (/[.!?:;,]$/.test(l) ? l : `${l}.`))
-    .join(" ")
+    .join("\n")
     .replace(/\s+([.!?,;:])/g, "$1")
     .replace(/([.!?])\.+/g, "$1")
     .trim();
@@ -74,11 +74,22 @@ export function toSpeechText(text: string): string {
 
 /**
  * Velocidade da fala (`voice_settings.speed` da ElevenLabs: 0,7 a 1,2; 1 =
- * normal). Padrão 1,1 = um pouco mais rápido (pedido do dono, 09/11: a voz
- * soava arrastada). Env `ELEVENLABS_SPEED` aceita "1.05" ou "1,05"; fora da
+ * normal). Padrão 1,0 (decisão do dono, 11/12): com 1,1 a equipe achou a fala
+ * muito acelerada (T-EAVUE), e quem ouve são clientes que não leem. Env `ELEVENLABS_SPEED` aceita "1.05" ou "1,05"; fora da
  * faixa é cortado, lixo vira o padrão.
  */
-export const VOICE_SPEED_DEFAULT = 1.1;
+export const VOICE_SPEED_DEFAULT = 1;
+/**
+ * Ajuste da voz na ElevenLabs. Estabilidade abaixo do padrão (0,5) e um pouco
+ * de estilo dão entonação de conversa; o padrão soava robótico (T-EAVUE).
+ */
+export const VOICE_TUNING = {
+  stability: 0.4,
+  similarity_boost: 0.75,
+  style: 0.2,
+  use_speaker_boost: true,
+} as const;
+
 export function voiceSpeed(raw: string | undefined | null): number {
   const n = Number(String(raw ?? "").trim().replace(",", "."));
   if (!raw?.trim() || !Number.isFinite(n)) return VOICE_SPEED_DEFAULT;
