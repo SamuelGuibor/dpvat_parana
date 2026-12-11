@@ -7,11 +7,9 @@ import {
   Reply as ReplyIcon, FileText, Image as ImageIcon, Video, Mic, Check, FileBadge,
   StickyNote, Zap, Search, Sparkles, Smile, } from 'lucide-react';
 import { toast } from 'sonner';
-import { MentionsInput, Mention } from 'react-mentions';
+import { TeamMentionInput } from '@/app/nova-dash/_components/TeamMentionInput';
 import { useConfirm } from '@/app/_shared/ui/confirm-dialog';
 import { Input } from '@/app/_shared/ui/input';
-import { mentionsStyles } from '@/app/nova-dash/card-dialog/constants';
-import { renderMentionSuggestion } from '@/app/nova-dash/workspace/chat/mention-suggestion';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -102,7 +100,7 @@ export function WhatsAppComposer({
   const [emojiOpen, setEmojiOpen] = useState(false);
 
   // Insere o emoji na posição do cursor do textarea (no modo nota interna o
-  // input é o MentionsInput — sem ref, o emoji vai pro fim do texto).
+  // input é o TeamMentionInput — sem ref, o emoji vai pro fim do texto).
   function insertEmoji(emoji: string) {
     const el = textareaRef.current;
     if (el && !noteMode) {
@@ -118,16 +116,6 @@ export function WhatsAppComposer({
       setValue((v) => v + emoji);
     }
   }
-
-  // Equipe mencionável nas notas internas (@fulano) — carregada uma vez.
-  const [mentionUsers, setMentionUsers] = useState<{ id: string; display: string }[]>([]);
-  useEffect(() => {
-    fetch('/api/admins')
-      .then((r) => r.json())
-      .then((list: { id: string; display: string }[]) =>
-        setMentionUsers([{ id: 'everyone', display: 'everyone' }, ...list.map((u) => ({ id: u.id, display: u.display }))]))
-      .catch(() => { /* sem lista: o @ simplesmente não sugere ninguém */ });
-  }, []);
 
   // Sugestão de resposta pela IA: preenche o input; o humano revisa e envia.
   // Vai por POST /api/whatsapp/assist/suggest, fora da fila de actions: dá
@@ -174,7 +162,7 @@ export function WhatsAppComposer({
   }, [replyTo]);
 
   // Campo de 1 linha que cresce com o texto (até ~6 linhas) — parte do
-  // redesign compacto de 12/08/2026. No modo nota o campo é o MentionsInput,
+  // redesign compacto de 12/08/2026. No modo nota o campo é o TeamMentionInput,
   // que cuida da própria altura — mexer no style dele desalinharia o overlay
   // de destaque das menções.
   useEffect(() => {
@@ -586,28 +574,19 @@ export function WhatsAppComposer({
           /* Nota interna: input com @menção (react-mentions). Enter com a
              lista de sugestões aberta seleciona o colega; fechado, salva. */
           <div className="min-w-0 flex-1 px-1.5 py-0.5 text-base">
-            <MentionsInput
+            <TeamMentionInput
               value={value}
-              onChange={(e: { target: { value: string } }) => setValue(e.target.value)}
-              onKeyDown={(e: React.KeyboardEvent) => {
+              onChange={setValue}
+              onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   submit();
                 }
               }}
               placeholder="Nota interna (o cliente não recebe)... Use @ para mencionar"
-              style={mentionsStyles}
-              forceSuggestionsAboveCursor
-            >
-              <Mention
-                trigger="@"
-                data={mentionUsers}
-                markup="@[__display__](__id__)"
-                displayTransform={(_id: string, display: string) => `@${display}`}
-                renderSuggestion={renderMentionSuggestion}
-                appendSpaceOnAdd
-              />
-            </MentionsInput>
+              allowEveryone
+              forceAbove
+            />
           </div>
         ) : (
           <textarea

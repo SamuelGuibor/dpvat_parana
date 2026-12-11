@@ -51,11 +51,9 @@ import { listWhatsAppTemplates } from "../_actions/whatsapp/templates";
 import { listWaNumberOptions } from "../_actions/whatsapp/numbers";
 import { toast } from "sonner";
 import { useConfirm } from "@/app/_shared/ui/confirm-dialog";
-import { MentionsInput, Mention } from "react-mentions";
+import { TeamMentionInput } from '@/app/nova-dash/_components/TeamMentionInput';
 import useSWR from "swr";
-import { mentionsStyles } from "./card-dialog/constants";
 
-type MentionableUser = { id: string; display: string };
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -450,7 +448,6 @@ function ActionRow({
   index,
   onChange,
   onRemove,
-  mentionUsers,
   waTemplates,
   waNumbers,
   labels,
@@ -461,7 +458,6 @@ function ActionRow({
   index: number;
   onChange: (a: Action) => void;
   onRemove: () => void;
-  mentionUsers: MentionableUser[];
   waTemplates: WaTemplateOption[];
   waNumbers: WaNumberOption[];
   labels: Label[];
@@ -571,29 +567,11 @@ function ActionRow({
         {action.type === "comment" && (
           <>
             <div className="rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-visible focus-within:ring-2 focus-within:ring-blue-500">
-              <MentionsInput
+              <TeamMentionInput
                 value={action.templateText ?? ""}
-                onChange={(e: any) => onChange({ ...action, templateText: e.target.value })}
+                onChange={(templateText) => onChange({ ...action, templateText })}
                 placeholder="Escreva o texto... Use @ para mencionar e [[name]], [[cpf]] para variáveis"
-                style={mentionsStyles}
-                allowSuggestionsAboveCursor
-              >
-                <Mention
-                  trigger="@"
-                  data={mentionUsers}
-                  markup="@[__display__](__id__)"
-                  displayTransform={(_id: string, display: string) => `@${display}`}
-                  renderSuggestion={(s: any) => (
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[10px] text-blue-600 font-bold">
-                        {s.display.charAt(0)}
-                      </div>
-                      <span className="font-semibold text-sm">{s.display}</span>
-                    </div>
-                  )}
-                  appendSpaceOnAdd
-                />
-              </MentionsInput>
+              />
             </div>
             <div>
               <p className="text-xs text-gray-400 dark:text-zinc-500 mb-1.5">Variáveis disponíveis (clique para inserir):</p>
@@ -956,7 +934,6 @@ function AutomationEditor({
   const [actions, setActions] = useState<Action[]>(initial?.actions ?? [emptyAction()]);
   const [saving, setSaving] = useState(false);
 
-  const { data: mentionUsers = [] } = useSWR<MentionableUser[]>("/api/admins", fetcher);
   const { data: hospitals = [] } = useSWR<string[]>("/api/hospitals", fetcher);
   // Tags dos cards — usadas nas condições (campo "Tag do card").
   const { data: cardTags = [] } = useSWR<CardTagOption[]>("/api/card-tags", fetcher);
@@ -1181,7 +1158,6 @@ function AutomationEditor({
                   key={i}
                   action={a}
                   index={i}
-                  mentionUsers={mentionUsers}
                   waTemplates={waTemplates}
                   waNumbers={waNumbers}
                   labels={labels}

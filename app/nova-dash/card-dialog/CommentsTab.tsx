@@ -8,7 +8,7 @@ import { Badge } from '@/app/_shared/ui/badge';
 import { Separator } from '@/app/_shared/ui/separator';
 import { Avatar, AvatarFallback } from '@/app/_shared/ui/avatar';
 import { MessageSquare, Send, Clock, Trash2, Pencil, Check, X, Bot, Sparkles, ShieldCheck, ShieldAlert, ShieldX, Loader2, ThumbsUp, ThumbsDown, Star } from 'lucide-react';
-import { MentionsInput, Mention } from 'react-mentions';
+import { TeamMentionInput } from '@/app/nova-dash/_components/TeamMentionInput';
 import { toast } from 'sonner';
 import { useConfirm } from '@/app/_shared/ui/confirm-dialog';
 import useSWR from 'swr';
@@ -16,12 +16,10 @@ import { useSession } from 'next-auth/react';
 import { createComment } from '@/app/_actions/comments/comment-actions';
 import { deleteComment } from '@/app/_actions/comments/delete-comment';
 import { updateComment } from '@/app/_actions/comments/update-comment';
-import { mentionsStyles } from './constants';
 import { renderFormattedText } from '@/app/_shared/utils/render-message';
 import { runManualAiAudit, submitAiAuditFeedback, cancelAiAudit, deleteAiAuditComment, type AiAuditFeedbackRating } from '@/app/_actions/ai-audit';
 import { usePermissions } from '../_components/PermissionsProvider';
 
-type MentionableUser = { id: string; display: string };
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -317,7 +315,6 @@ export function CommentsTab({ cardId, isProcess }: Props) {
     refreshInterval: 8_000,
   });
 
-  const { data: mentionUsers = [] } = useSWR<MentionableUser[]>('/api/admins', fetcher);
 
   const [newComment, setNewComment] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -479,29 +476,11 @@ export function CommentsTab({ cardId, isProcess }: Props) {
             )}
           </div>
           <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-200 dark:border-zinc-800 overflow-visible focus-within:ring-2 focus-within:ring-blue-500 transition-all">
-            <MentionsInput
+            <TeamMentionInput
               value={newComment}
-              onChange={(e: any) => setNewComment(e.target.value)}
+              onChange={setNewComment}
               placeholder="Comente e use @ para mencionar membros da equipe... Use **negrito** ou *itálico*"
-              style={mentionsStyles}
-              allowSuggestionsAboveCursor
-            >
-              <Mention
-                trigger="@"
-                data={mentionUsers}
-                markup="@[__display__](__id__)"
-                displayTransform={(_id: string, display: string) => `@${display}`}
-                renderSuggestion={(s: any) => (
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[10px] text-blue-600 font-bold">
-                      {s.display.charAt(0)}
-                    </div>
-                    <span className="font-semibold text-sm">{s.display}</span>
-                  </div>
-                )}
-                appendSpaceOnAdd
-              />
-            </MentionsInput>
+            />
             <div className="bg-gray-50 dark:bg-zinc-950 px-3 py-2 border-t flex items-center justify-between">
               <p className="text-[10px] text-gray-400">**negrito**  *itálico*  Enter = nova linha</p>
               <Button onClick={send} size="sm" className="bg-blue-600 hover:bg-blue-700 h-8 px-4">

@@ -8,9 +8,7 @@ import {
   UserRound, SquareArrowOutUpRight, Plus, ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { MentionsInput, Mention } from 'react-mentions';
-import { mentionsStyles } from '@/app/nova-dash/card-dialog/constants';
-import { renderMentionSuggestion } from '@/app/nova-dash/workspace/chat/mention-suggestion';
+import { TeamMentionInput } from '@/app/nova-dash/_components/TeamMentionInput';
 import { renderFormattedText } from '@/app/_shared/utils/render-message';
 import { describeAssistError, requestAssistText, requestFichaAI } from '@/app/_shared/utils/assist-api';
 import { saveClientInfo, addClientFromConversation } from '@/app/_actions/whatsapp/client-info';
@@ -213,16 +211,6 @@ export function CopilotPanel({
     ?? null;
   const [noteDraft, setNoteDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
-
-  // Equipe mencionável (@fulano) nas notas — mesma lista do composer.
-  const [mentionUsers, setMentionUsers] = useState<{ id: string; display: string }[]>([]);
-  useEffect(() => {
-    fetch('/api/admins')
-      .then((r) => r.json())
-      .then((list: { id: string; display: string }[]) =>
-        setMentionUsers([{ id: 'everyone', display: 'everyone' }, ...list.map((u) => ({ id: u.id, display: u.display }))]))
-      .catch(() => { /* sem lista: o @ não sugere ninguém */ });
-  }, []);
 
   async function handleSaveNote() {
     const body = noteDraft.trim();
@@ -504,22 +492,12 @@ export function CopilotPanel({
           <>
             <div className="rounded-xl border border-amber-200 bg-white p-2.5">
               <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-1 focus-within:ring-2 focus-within:ring-amber-400">
-                <MentionsInput
+                <TeamMentionInput
                   value={noteDraft}
-                  onChange={(e: { target: { value: string } }) => setNoteDraft(e.target.value)}
+                  onChange={setNoteDraft}
                   placeholder="Nova nota interna (só a equipe vê)… Use @ para mencionar"
-                  style={mentionsStyles}
-                  allowSuggestionsAboveCursor
-                >
-                  <Mention
-                    trigger="@"
-                    data={mentionUsers}
-                    markup="@[__display__](__id__)"
-                    displayTransform={(_id: string, display: string) => `@${display}`}
-                    renderSuggestion={renderMentionSuggestion}
-                    appendSpaceOnAdd
-                  />
-                </MentionsInput>
+                  allowEveryone
+                />
               </div>
               <button
                 onClick={handleSaveNote}
